@@ -11,3 +11,17 @@ All processing is local. Do not upload student records or reports to GitHub. Num
 2. Select `MR005_Module_Actual_Marks_inc_Qual_Code and_Percentage`.
 3. Run the report for each module required and export each as an Excel (.xlsx) file.
 4. Save the workbooks together in an approved folder outside the application directory. Select that folder in ExamReport. No renaming is required.
+
+## Available reports
+
+1. Overall ranked module marks
+2. Ranked module marks by programme
+3. Module summary statistics
+4. Programme performance summary
+5. Borderline marks and exceptions (includes missing numeric marks; judgement codes are not interpreted)
+
+Reports 1–3 are selected by default. Report 5 uses proposed review ranges [38,40), [48,50), [58,60), [68,70), plus hard/soft fails and exact marks 29, 39, 49, 59, 69. No marks are changed. All reports require at least one numeric mark in the module.
+
+## Future development
+
+Assessment component statistics: dynamically identify component weightings, distributions, missingness and correlations; validate against varied MR005 exports before implementation.
