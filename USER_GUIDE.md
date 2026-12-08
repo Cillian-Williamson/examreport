@@ -28,3 +28,5 @@ Assessment component statistics: dynamically identify component weightings, dist
 
 ## Report 6: School-wide examination summary
 Select this optional report to generate one PDF in the destination root, including successful modules only. It can run independently of reports 1–5. Academic years and sessions are separated; duplicate module codes in a batch are rejected. Counts are marked module enrolments, not unique students. Failed workbook counts are disclosed. Existing summary PDFs are not overwritten.
+
+Folder addresses can also be typed or pasted directly into the editable address fields. Windows Explorer Copy as path (including surrounding double quotes) is supported. Both folders must already exist and must be separate.
