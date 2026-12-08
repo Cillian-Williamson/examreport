@@ -53,3 +53,14 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+
+# Confidential data and generated reports
+*.[xX][lL][sS]*
+*.[pP][dD][fF]
+*.[cC][sS][vV]
+*.[tT][sS][vV]
+*.rds
+*.RDS
+reports/
+output/
+examples/synthetic/
