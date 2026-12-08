@@ -160,3 +160,48 @@ process_module <- function(path,out,rank=TRUE,stats=TRUE,overall=TRUE,programme=
  if(!file.rename(tmp,dest)) stop("Could not save module folder")
  paste(x$code,":",nrow(x$data),"numeric marks;",x$excluded,"missing marks excluded")
 }
+
+school_summary <- function(xs,out,failed=0L) {
+ if(protected_path(out)) stop("Output must be outside application directory")
+ if(!length(xs)) stop("No successful modules")
+ dest <- file.path(out,"Report_6_school_wide_examination_summary.pdf")
+ if(file.exists(dest)) stop("School summary already exists")
+ tmp <- tempfile("school-summary-",tmpdir=out,fileext=".pdf")
+ on.exit(unlink(tmp),add=TRUE)
+ pdf(tmp,width=11.69,height=8.27)
+ tryCatch({
+ keys <- vapply(xs,function(x) paste(x$year,x$semester,sep=" | "),character(1))
+ for(key in unique(keys)) {
+ group <- xs[keys==key]
+ calc <- function(x) {
+ v <- x$data$module_percent
+ data.frame(Module=x$code,N=length(v),Mean=round(mean(v),1),SD=round(sd(v),1),Hard=round(100*mean(v<30),1),Soft=round(100*mean(v>=30&v<40),1),Pass=round(100*mean(v>=40),1),First=round(100*mean(v>=70),1),Missing=x$excluded,Nines=sum(v %in% c(29,39,49,59,69)))
+ }
+ t <- bind_rows(lapply(group,calc))
+ names(t) <- c("Module","N","Mean","SD","Hard %","Soft %","Pass %","70+ %","Missing","Review 9")
+ z <- bind_rows(lapply(group,function(x) data.frame(module=x$code,mark=x$data$module_percent)))
+ v <- z$mark
+ title <- "Report 6: School-wide Examination Summary"
+ subtitle <- paste(key,"|",nrow(t),"modules |",length(v),"marked enrolments |",failed,"failed workbooks in batch")
+ paged_table(t,title,subtitle,rows=22)
+ grid.newpage()
+ grid.text(title,y=.95,gp=gpar(fontsize=16,fontface="bold"))
+ grid.text(key,y=.90)
+ grid.text(paste("Modules:",nrow(t)," | Marked module enrolments:",length(v)),y=.76,gp=gpar(fontsize=14))
+ grid.text(sprintf("Enrolment-weighted mean: %.1f%% | Pass rate: %.1f%%",mean(v),100*mean(v>=40)),y=.66,gp=gpar(fontsize=14))
+ grid.text(paste("Missing numeric marks:",sum(t$Missing)," | Review 9:",sum(t[["Review 9"]])),y=.56)
+ grid.text(paste("Failed workbooks in entire batch:",failed),y=.46)
+ grid.text("Scope: successfully processed input workbooks only; not necessarily the entire School.",y=.30)
+ grid.text("Counts are module enrolments, not unique students. Judgement codes are not filtered.",y=.25)
+ z$band <- cut(z$mark,c(0,30,40,50,70,Inf),right=FALSE,labels=c("0-29%","30-39%","40-49%","50-69%","70-100%"))
+ for(ms in split(t$Module,ceiling(seq_len(nrow(t))/10))) {
+ d <- z[z$module %in% ms,]
+ a <- ggplot(d,aes(module,mark))+geom_boxplot()+geom_hline(yintercept=40,linetype=2,color="firebrick")+coord_flip(ylim=c(0,100))+theme_minimal()+labs(x=NULL,y="Mark (%)",title="Module mark distributions")
+ b <- ggplot(d,aes(module,fill=band))+geom_bar(position="fill")+coord_flip()+scale_y_continuous(labels=function(v) paste0(100*v,"%"))+theme_minimal()+labs(x=NULL,y="Share of enrolments",fill="Band",title="Grade distributions")
+ grid.newpage();grid.draw(arrangeGrob(a,b,ncol=1,top=textGrob(paste(title,key,sep=" | "),gp=gpar(fontsize=12,fontface="bold"))))
+ }
+ }
+ },finally=dev.off())
+ if(file.exists(dest)||!file.rename(tmp,dest)) stop("Could not save school summary")
+ invisible(dest)
+}
