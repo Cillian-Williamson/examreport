@@ -9,11 +9,11 @@ ui <- fluidPage(
  column(6,div(class="panel-card",h3(icon("folder-open")," 1. Source files"),p("Choose the folder containing your examination Excel workbooks."),div(class="hint",strong("How to obtain the files from UCC DMIS"),tags$ol(tags$li("Open DMIS > Module Results."),tags$li(tags$code("MR005_Module_Actual_Marks_inc_Qual_Code and_Percentage")),tags$li("Run the report for each required module and export it as an Excel (.xlsx) file."),tags$li("Save the exported workbooks together in an approved folder outside ExamReport."))),shinyDirButton("src","Choose Excel folder","Select source folder",class="btn btn-default"),div(class="path",textOutput("source")))),
  column(6,div(class="panel-card",h3(icon("folder")," 2. Destination"),p("Choose a fresh folder for the generated PDF reports."),shinyDirButton("dst","Choose reports folder","Select destination folder",class="btn btn-default"),div(class="path",textOutput("destination"))))),
  div(class="panel-card",h3(icon("sliders-h")," 3. Report options"),
- fluidRow(column(6,checkboxInput("rank","Ranked marks by programme",TRUE),p(class="hint","Student numbers and marks, ranked within each programme.")),column(6,checkboxInput("stats","Module summary statistics",TRUE),p(class="hint","Descriptive statistics and grade distribution charts."))),
- p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded."),
+ fluidRow(column(6,checkboxInput("overall","1. Overall ranked module marks",TRUE),checkboxInput("rank","2. Ranked module marks by programme",TRUE),checkboxInput("stats","3. Module summary statistics",TRUE)),column(6,checkboxInput("programme","4. Programme performance summary",FALSE),checkboxInput("exceptions","5. Borderline marks and exceptions",FALSE))),
+ p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded except in Report 5."),
  actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
  div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),uiOutput("run_summary"),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
- div(class="footer","ExamReport | Pilot v0.2.5 | Keep examination records in approved institutional storage.")
+ div(class="footer","ExamReport | Pilot v0.3.0 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
@@ -32,17 +32,17 @@ server <- function(input,output,session){
  })
  output$results <- renderTable(results(),striped=TRUE,hover=TRUE,spacing="m")
  observeEvent(input$run,{
- if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats))){showNotification("Select both folders and at least one report.",type="error");return()}
+ if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats,input$overall,input$programme,input$exceptions))){showNotification("Select both folders and at least one report.",type="error");return()}
  if(protected_path(dst()) || protected_path(src())) {showNotification("Choose folders outside the ExamReport application directory.",type="error");return()}
  f <- list.files(src(),pattern="\\.xlsx$",full.names=TRUE,ignore.case=TRUE)
  f <- f[!startsWith(basename(f),"~$")]
  if(!length(f)){showNotification("No Excel workbooks found.",type="error");return()}
  results(NULL); summary(NULL)
  started <- proc.time()[["elapsed"]]
- reports_per_module <- sum(c(input$rank,input$stats))
+ reports_per_module <- sum(c(input$rank,input$stats,input$overall,input$programme,input$exceptions))
  withProgress(message="Generating reports",value=0,{
  for(i in seq_along(f)){
- msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats),error=function(e) "FAILED: Check workbook format, marks and destination; no diagnostic data retained.")
+ msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats,input$overall,input$programme,input$exceptions),error=function(e) "FAILED: Check workbook format, marks and destination; no diagnostic data retained.")
  results(rbind(results(),data.frame(File=basename(f[i]),Status=if(startsWith(msg,"FAILED")) "Needs attention" else "Complete",Result=msg)))
  incProgress(1/length(f))
  }
