@@ -38,17 +38,43 @@ read_module <- function(path) {
  if(anyDuplicated(z[c("student_no","programme")])) stop("Conflicting duplicate records")
  list(code=code,year=year,semester=sem,data=z,excluded=excluded)
 }
-rank_report <- function(z,code,path) {
+rank_report <- function(z,code,path,year=NA_character_,semester=NA_character_) {
  pdf(path,width=8.27,height=11.69); on.exit(dev.off())
+ cohorts <- as.data.frame(table(z$programme),stringsAsFactors=FALSE)
+ names(cohorts) <- c("Programme","Students")
+ cohorts <- rbind(cohorts,data.frame(Programme="Total",Students=nrow(z)))
+ cover_pages <- split(cohorts,ceiling(seq_len(nrow(cohorts))/25))
+ for(j in seq_along(cover_pages)) {
+ grid.newpage()
+ grid.text(paste("Report 1: Ranked Module Marks -",code),y=.95,gp=gpar(fontsize=16,fontface="bold"))
+ grid.text(paste(year,semester,sep=" | "),y=.91,gp=gpar(fontsize=11))
+ grid.text(paste("Programme cohort summary |",j,"of",length(cover_pages)),y=.87,gp=gpar(fontsize=12,fontface="bold"))
+ g <- tableGrob(cover_pages[[j]],rows=NULL,theme=ttheme_default(base_size=10,padding=unit(c(3,3),"mm"),core=list(bg_params=list(col="grey75"))))
+ pushViewport(viewport(x=.5,y=.83,just=c("center","top"),height=sum(g$heights),width=sum(g$widths))); grid.draw(g); popViewport()
+ grid.text("Counts include numeric marks only; judgement codes are not filtered.",y=.16,gp=gpar(fontsize=9))
+ grid.text("Hard fail: below 30% (red) | Soft fail: 30% to below 40% (yellow)",y=.12,gp=gpar(fontsize=10))
+ grid.text("Review 9: marks of 29, 39, 49, 59 or 69. Marks are not amended.",y=.09,gp=gpar(fontsize=10))
+ }
  for(p in sort(unique(z$programme))) {
  d <- z[z$programme==p,] |> arrange(desc(module_percent),student_no)
- t <- data.frame(Rank=seq_len(nrow(d)),"Student No"=d$student_no,"Module Mark (%)"=round(d$module_percent,1),check.names=FALSE)
+ flags <- ifelse(d$module_percent<30,"Hard fail",ifelse(d$module_percent<40,"Soft fail",""))
+ nine <- d$module_percent %in% c(29,39,49,59,69)
+ flags[nine] <- ifelse(nzchar(flags[nine]),paste(flags[nine],"/ Review 9"),"Review 9")
+ t <- data.frame(Rank=seq_len(nrow(d)),"Student No"=d$student_no,"Module Mark (%)"=round(d$module_percent,1),"Review flag"=flags,check.names=FALSE)
  pages <- split(t,ceiling(seq_len(nrow(t))/30))
  for(i in seq_along(pages)) {
  grid.newpage()
  grid.text(paste("Report 1: Ranked Module Marks -",code),y=.96,gp=gpar(fontsize=14,fontface="bold"))
  grid.text(paste(p," | Page",i,"of",length(pages)),y=.92,gp=gpar(fontsize=10))
  g <- tableGrob(pages[[i]],rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(2,3),"mm"),core=list(bg_params=list(col="grey75")),colhead=list(bg_params=list(col="grey75"))))
+ idx <- (i-1)*30+seq_len(nrow(pages[[i]]))
+ marks <- d$module_percent[idx]
+ for(k in seq_along(marks)) {
+ if(marks[k]<40) {
+ cell <- which(g$layout$name=="core-bg" & g$layout$t==k+1 & g$layout$l==3)
+ for(q in cell) g$grobs[[q]]$gp$fill <- if(marks[k]<30) "#F7CCCC" else "#FFF0B3"
+ }
+ }
  pushViewport(viewport(x=.5,y=.88,just=c("center","top"),height=sum(g$heights),width=sum(g$widths))); grid.draw(g); popViewport()
  }
  }
@@ -58,8 +84,8 @@ stats_report <- function(x,path) {
  t <- data.frame(Statistic=c("Module Code","Semester","Academic Year","Student Count","Mean","Standard Deviation","Minimum","Q1","Median","Q3","Maximum"),Value=c(x$code,x$semester,x$year,length(v),round(c(mean(v),sd(v),min(v),quantile(v,.25),median(v),quantile(v,.75),max(v)),1)))
  z$band <- cut(v,c(0,30,40,50,70,Inf),right=FALSE,labels=c("0-29%","30-39%","40-49%","50-69%","70-100%"))
  z$decile <- cut(v,c(seq(0,90,10),Inf),right=FALSE,labels=c(paste0(seq(0,80,10),"-",seq(9,89,10)),"90-100"))
- pie <- count(z,band) |> mutate(label=paste0(round(100*n/sum(n),1),"%"))
- a <- ggplot(pie,aes("",n,fill=band))+geom_col(color="white")+geom_text(aes(label=label),position=position_stack(vjust=.5),size=3)+coord_polar(theta="y")+theme_void()+labs(title="Students by Grade Band",fill="Band")
+ pie <- count(z,band,.drop=FALSE) |> mutate(pct=100*n/sum(n),label=ifelse(pct>=5,paste0(round(pct,1),"%"),""))
+ a <- ggplot(pie,aes("",n,fill=band))+geom_col(color="white")+geom_text(aes(label=label),position=position_stack(vjust=.5),size=3)+coord_polar(theta="y")+scale_fill_discrete(drop=FALSE,breaks=as.character(pie$band),labels=paste0(pie$band," (",round(pie$pct,1),"%)"))+theme_void()+theme(legend.text=element_text(size=8))+labs(title="Students by Grade Band",fill="Band")
  b <- ggplot(z,aes(band))+geom_bar(fill="steelblue")+scale_x_discrete(drop=FALSE)+theme_minimal(base_size=10)+labs(title="Grade Classification Bands",x=NULL,y="Students")
  c <- ggplot(z,aes(decile))+geom_bar(fill="steelblue")+scale_x_discrete(drop=FALSE)+theme_minimal(base_size=10)+theme(axis.text.x=element_text(angle=45,hjust=1))+labs(title="Grade Deciles",x=NULL,y="Students")
  pdf(path,width=11.69,height=8.27); on.exit(dev.off())
@@ -71,7 +97,7 @@ process_module <- function(path,out,rank=TRUE,stats=TRUE) {
  x <- read_module(path); dest <- file.path(out,x$code)
  if(file.exists(dest)||dir.exists(dest)) stop("Module output folder already exists; choose a fresh destination")
  tmp <- tempfile("examreport-",tmpdir=out); dir.create(tmp); on.exit(unlink(tmp,recursive=TRUE))
- if(rank) rank_report(x$data,x$code,file.path(tmp,paste0(x$code,"_Report_1_ranked_marks_by_programme.pdf")))
+ if(rank) rank_report(x$data,x$code,file.path(tmp,paste0(x$code,"_Report_1_ranked_marks_by_programme.pdf")),year=x$year,semester=x$semester)
  if(stats) stats_report(x,file.path(tmp,paste0(x$code,"_Report_2_module_statistics.pdf")))
  if(!file.rename(tmp,dest)) stop("Could not save module folder")
  paste(x$code,":",nrow(x$data),"numeric marks;",x$excluded,"missing marks excluded")
