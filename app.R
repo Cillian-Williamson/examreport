@@ -13,7 +13,7 @@ ui <- fluidPage(
  p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded."),
  actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
  div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),uiOutput("run_summary"),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
- div(class="footer","ExamReport | Pilot v0.2.4 | Keep examination records in approved institutional storage.")
+ div(class="footer","ExamReport | Pilot v0.2.5 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
