@@ -1,3 +1,12 @@
+# Resolve existing paths, including ordinary symlinks, before comparison.
+app_root <- normalizePath(getwd(),winslash="/",mustWork=TRUE)
+protected_path <- function(path) {
+ if(length(path)!=1L || !dir.exists(path)) return(TRUE)
+ p <- normalizePath(path,winslash="/",mustWork=TRUE)
+ root <- app_root
+ if(.Platform$OS.type=="windows") {p <- tolower(p); root <- tolower(root)}
+ p == root || startsWith(p,paste0(root,"/"))
+}
 library(readxl)
 library(dplyr)
 library(stringr)
@@ -58,8 +67,9 @@ stats_report <- function(x,path) {
  grid.draw(arrangeGrob(tableGrob(t,rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(1,2),"mm"))),a,b,c,ncol=2,top=textGrob(paste("Report 2: Module Statistics -",x$code),gp=gpar(fontsize=15,fontface="bold")),bottom=textGrob("Numeric marks only; judgement codes are not filtered.",gp=gpar(fontsize=9))))
 }
 process_module <- function(path,out,rank=TRUE,stats=TRUE,csv=FALSE) {
+ if(protected_path(out)) stop("Output must be outside application directory")
  x <- read_module(path); dest <- file.path(out,x$code)
- if(dir.exists(dest)) stop("Module output folder already exists; choose a fresh destination")
+ if(file.exists(dest)||dir.exists(dest)) stop("Module output folder already exists; choose a fresh destination")
  tmp <- tempfile("examreport-",tmpdir=out); dir.create(tmp); on.exit(unlink(tmp,recursive=TRUE))
  if(rank) rank_report(x$data,x$code,file.path(tmp,paste0(x$code,"_Report_1_ranked_marks_by_programme.pdf")))
  if(stats) stats_report(x,file.path(tmp,paste0(x$code,"_Report_2_module_statistics.pdf")))
