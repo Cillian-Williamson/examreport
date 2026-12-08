@@ -25,3 +25,6 @@ Reports 1–3 are selected by default. Report 5 uses proposed review ranges [38,
 ## Future development
 
 Assessment component statistics: dynamically identify component weightings, distributions, missingness and correlations; validate against varied MR005 exports before implementation.
+
+## Report 6: School-wide examination summary
+Select this optional report to generate one PDF in the destination root, including successful modules only. It can run independently of reports 1–5. Academic years and sessions are separated; duplicate module codes in a batch are rejected. Counts are marked module enrolments, not unique students. Failed workbook counts are disclosed. Existing summary PDFs are not overwritten.
