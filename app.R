@@ -6,14 +6,14 @@ ui <- fluidPage(
  div(class="hero",div(class="brand",icon("chart-bar")," ExamReport"),div(class="subtitle","Examination reporting, made simple"),div(class="profile","UCC School of Mathematical Sciences | Pilot")),
  div(class="privacy",icon("shield-alt"),span("Local processing. Student records are not sent to GitHub or external servers. Choose approved folders outside the application.")),
  fluidRow(
- column(6,div(class="panel-card",h3(icon("folder-open")," 1. Source files"),p("Choose the folder containing your examination Excel workbooks."),shinyDirButton("src","Choose Excel folder","Select source folder",class="btn btn-default"),div(class="path",textOutput("source")))),
+ column(6,div(class="panel-card",h3(icon("folder-open")," 1. Source files"),p("Choose the folder containing your examination Excel workbooks."),div(class="hint",strong("How to obtain the files from UCC DMIS"),tags$ol(tags$li("Open DMIS > Module Results."),tags$li(tags$code("MR005_Module_Actual_Marks_inc_Qual_Code and_Percentage")),tags$li("Run the report for each required module and export it as an Excel (.xlsx) file."),tags$li("Save the exported workbooks together in an approved folder outside ExamReport."))),shinyDirButton("src","Choose Excel folder","Select source folder",class="btn btn-default"),div(class="path",textOutput("source")))),
  column(6,div(class="panel-card",h3(icon("folder")," 2. Destination"),p("Choose a fresh folder for the generated PDF reports."),shinyDirButton("dst","Choose reports folder","Select destination folder",class="btn btn-default"),div(class="path",textOutput("destination"))))),
  div(class="panel-card",h3(icon("sliders-h")," 3. Report options"),
  fluidRow(column(6,checkboxInput("rank","Ranked marks by programme",TRUE),p(class="hint","Student numbers and marks, ranked within each programme.")),column(6,checkboxInput("stats","Module summary statistics",TRUE),p(class="hint","Descriptive statistics and grade distribution charts."))),
  p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded."),
  actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
  div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
- div(class="footer","ExamReport | Pilot v0.2.1 | Keep examination records in approved institutional storage.")
+ div(class="footer","ExamReport | Pilot v0.2.2 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
