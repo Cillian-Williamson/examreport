@@ -32,11 +32,11 @@ read_module <- function(path) {
  sem <- str_extract(meta[grepl("Exam Month Selected|Semester",meta)],"[0-9]+\\s*-\\s*[A-Za-z]+")[1]
  z <- data.frame(programme=trimws(d[[p]]),student_no=trimws(d[[s]]),module_percent=suppressWarnings(as.numeric(gsub("[%,]","",d[[m]]))))
  z <- z[!is.na(z$student_no)&nzchar(z$student_no)&!is.na(z$programme)&nzchar(z$programme)&!grepl("Total Headcount|Average|Summary",z$programme,ignore.case=TRUE),]
- excluded <- sum(is.na(z$module_percent)); z <- distinct(z[!is.na(z$module_percent),])
- if(!nrow(z)) stop("No numeric student marks")
+ missing <- distinct(z[is.na(z$module_percent),]); excluded <- sum(is.na(z$module_percent)); z <- distinct(z[!is.na(z$module_percent),])
+ 
  if(any(!is.finite(z$module_percent)|z$module_percent<0|z$module_percent>100)) stop("Marks outside 0-100")
  if(anyDuplicated(z[c("student_no","programme")])) stop("Conflicting duplicate records")
- list(code=code,year=year,semester=sem,data=z,excluded=excluded)
+ list(code=code,year=year,semester=sem,data=z,missing=missing,excluded=excluded)
 }
 rank_report <- function(z,code,path,year=NA_character_,semester=NA_character_) {
  pdf(path,width=8.27,height=11.69); on.exit(dev.off())
@@ -46,7 +46,7 @@ rank_report <- function(z,code,path,year=NA_character_,semester=NA_character_) {
  cover_pages <- split(cohorts,ceiling(seq_len(nrow(cohorts))/25))
  for(j in seq_along(cover_pages)) {
  grid.newpage()
- grid.text(paste("Report 1: Ranked Module Marks -",code),y=.95,gp=gpar(fontsize=16,fontface="bold"))
+ grid.text(paste("Report 2: Ranked Module Marks by Programme -",code),y=.95,gp=gpar(fontsize=16,fontface="bold"))
  grid.text(paste(year,semester,sep=" | "),y=.91,gp=gpar(fontsize=11))
  grid.text(paste("Programme cohort summary |",j,"of",length(cover_pages)),y=.87,gp=gpar(fontsize=12,fontface="bold"))
  g <- tableGrob(cover_pages[[j]],rows=NULL,theme=ttheme_default(base_size=10,padding=unit(c(3,3),"mm"),core=list(bg_params=list(col="grey75"))))
@@ -64,7 +64,7 @@ rank_report <- function(z,code,path,year=NA_character_,semester=NA_character_) {
  pages <- split(t,ceiling(seq_len(nrow(t))/30))
  for(i in seq_along(pages)) {
  grid.newpage()
- grid.text(paste("Report 1: Ranked Module Marks -",code),y=.96,gp=gpar(fontsize=14,fontface="bold"))
+ grid.text(paste("Report 2: Ranked Module Marks by Programme -",code),y=.96,gp=gpar(fontsize=14,fontface="bold"))
  grid.text(paste(p," | Page",i,"of",length(pages)),y=.92,gp=gpar(fontsize=10))
  g <- tableGrob(pages[[i]],rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(2,3),"mm"),core=list(bg_params=list(col="grey75")),colhead=list(bg_params=list(col="grey75"))))
  idx <- (i-1)*30+seq_len(nrow(pages[[i]]))
@@ -90,15 +90,73 @@ stats_report <- function(x,path) {
  c <- ggplot(z,aes(decile))+geom_bar(fill="steelblue")+scale_x_discrete(drop=FALSE)+theme_minimal(base_size=10)+theme(axis.text.x=element_text(angle=45,hjust=1))+labs(title="Grade Deciles",x=NULL,y="Students")
  pdf(path,width=11.69,height=8.27); on.exit(dev.off())
  grid.newpage()
- grid.draw(arrangeGrob(tableGrob(t,rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(1,2),"mm"))),a,b,c,ncol=2,top=textGrob(paste("Report 2: Module Statistics -",x$code),gp=gpar(fontsize=15,fontface="bold")),bottom=textGrob("Numeric marks only; judgement codes are not filtered.",gp=gpar(fontsize=9))))
+ grid.draw(arrangeGrob(tableGrob(t,rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(1,2),"mm"))),a,b,c,ncol=2,top=textGrob(paste("Report 3: Module Statistics -",x$code),gp=gpar(fontsize=15,fontface="bold")),bottom=textGrob("Numeric marks only; judgement codes are not filtered.",gp=gpar(fontsize=9))))
 }
-process_module <- function(path,out,rank=TRUE,stats=TRUE) {
+review_flags <- function(v, borderline=FALSE) {
+ f <- ifelse(is.na(v),"Missing numeric mark",ifelse(v<30,"Hard fail",ifelse(v<40,"Soft fail","")))
+ add <- function(mask,label) { mask[is.na(mask)] <- FALSE; f[mask] <<- ifelse(nzchar(f[mask]),paste(f[mask],label,sep=" / "),label) }
+ add(v %in% c(29,39,49,59,69),"Review 9")
+ if(borderline) {
+ add(v>=38 & v<40,"Pass borderline")
+ add((v>=48 & v<50)|(v>=58 & v<60)|(v>=68 & v<70),"Classification borderline")
+ }
+ f
+}
+paged_table <- function(t,title,subtitle="",mark_col=NULL,marks=NULL,landscape=FALSE,rows=25) {
+ if(!nrow(t)) {grid.newpage();grid.text(title,y=.95,gp=gpar(fontsize=15,fontface="bold"));grid.text("No matching records");return(invisible(NULL))}
+ pages <- split(seq_len(nrow(t)),ceiling(seq_len(nrow(t))/rows))
+ for(i in seq_along(pages)) {
+ idx <- pages[[i]]; grid.newpage()
+ grid.text(title,y=.96,gp=gpar(fontsize=14,fontface="bold"))
+ grid.text(paste(subtitle,"| Page",i,"of",length(pages)),y=.92,gp=gpar(fontsize=10))
+ g <- tableGrob(t[idx,,drop=FALSE],rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(2,2),"mm"),core=list(bg_params=list(col="grey75")),colhead=list(bg_params=list(col="grey75"))))
+ if(!is.null(mark_col)) for(k in seq_along(idx)) {
+ v <- marks[idx[k]]
+ if(!is.na(v)&&v<40) for(q in which(g$layout$name=="core-bg"&g$layout$t==k+1&g$layout$l==mark_col)) g$grobs[[q]]$gp$fill <- if(v<30) "#F7CCCC" else "#FFF0B3"
+ }
+ pushViewport(viewport(x=.5,y=.88,just=c("center","top"),width=sum(g$widths),height=sum(g$heights)));grid.draw(g);popViewport()
+ }
+}
+overall_report <- function(x,path) {
+ d <- arrange(x$data,desc(module_percent),student_no,programme)
+ pdf(path,width=11.69,height=8.27);on.exit(dev.off())
+ t <- data.frame(Rank=seq_len(nrow(d)),Programme=d$programme,"Student No"=d$student_no,"Mark (%)"=round(d$module_percent,1),"Review flag"=review_flags(d$module_percent),check.names=FALSE)
+ paged_table(t,paste("Report 1: Overall Ranked Module Marks -",x$code),paste(x$year,x$semester,"| Numeric marks only"),4,d$module_percent,TRUE,22)
+}
+programme_report <- function(x,path) {
+ z <- x$data
+ calc <- function(v) c(N=length(v),Mean=mean(v),Median=median(v),SD=sd(v),Min=min(v),Max=max(v),"Hard fail %"=100*mean(v<30),"Soft fail %"=100*mean(v>=30&v<40),"Pass %"=100*mean(v>=40),"70+ %"=100*mean(v>=70))
+ groups <- split(z$module_percent,z$programme)
+ t <- data.frame(Programme=c(names(groups),"Overall"),round(do.call(rbind,lapply(c(groups,list(z$module_percent)),calc)),1),check.names=FALSE,row.names=NULL)
+ pdf(path,width=11.69,height=8.27);on.exit(dev.off())
+ title <- paste("Report 4: Programme Performance Summary -",x$code)
+ paged_table(t,title,"Numeric marks only; rates within programme",rows=22)
+ z$band <- cut(z$module_percent,c(0,30,40,50,70,Inf),right=FALSE,labels=c("0-29%","30-39%","40-49%","50-69%","70-100%"))
+ for(ps in split(names(groups),ceiling(seq_along(groups)/12))) {
+ d <- z[z$programme %in% ps,]
+ a <- ggplot(d,aes(programme,module_percent))+geom_boxplot()+geom_hline(yintercept=40,linetype=2,color="firebrick")+coord_flip(ylim=c(0,100))+theme_minimal()+labs(x=NULL,y="Mark (%)",title="Marks by programme")
+ b <- ggplot(d,aes(programme,fill=band))+geom_bar(position="fill")+coord_flip()+scale_y_continuous(labels=function(v) paste0(100*v,"%"))+theme_minimal()+labs(x=NULL,y="Share of students",fill="Band",title="Grade distribution")
+ grid.newpage();grid.draw(arrangeGrob(a,b,ncol=1,top=textGrob(title,gp=gpar(fontsize=14,fontface="bold"))))
+ }
+}
+exceptions_report <- function(x,path) {
+ d <- bind_rows(x$data,x$missing)
+ d$flag <- review_flags(d$module_percent,TRUE)
+ d <- arrange(d[nzchar(d$flag),],programme,module_percent,student_no)
+ t <- data.frame(Programme=d$programme,"Student No"=d$student_no,"Mark (%)"=ifelse(is.na(d$module_percent),"Missing",as.character(round(d$module_percent,1))),"Review flags"=d$flag,check.names=FALSE)
+ pdf(path,width=11.69,height=8.27);on.exit(dev.off())
+ paged_table(t,paste("Report 5: Borderline Marks and Exceptions -",x$code),"Review only; judgement codes not interpreted",3,d$module_percent,TRUE,22)
+}
+process_module <- function(path,out,rank=TRUE,stats=TRUE,overall=TRUE,programme=FALSE,exceptions=FALSE) {
  if(protected_path(out)) stop("Output must be outside application directory")
- x <- read_module(path); dest <- file.path(out,x$code)
+ x <- read_module(path); if(!nrow(x$data)) stop("No numeric student marks"); dest <- file.path(out,x$code)
  if(file.exists(dest)||dir.exists(dest)) stop("Module output folder already exists; choose a fresh destination")
  tmp <- tempfile("examreport-",tmpdir=out); dir.create(tmp); on.exit(unlink(tmp,recursive=TRUE))
- if(rank) rank_report(x$data,x$code,file.path(tmp,paste0(x$code,"_Report_1_ranked_marks_by_programme.pdf")),year=x$year,semester=x$semester)
- if(stats) stats_report(x,file.path(tmp,paste0(x$code,"_Report_2_module_statistics.pdf")))
+ if(rank) rank_report(x$data,x$code,file.path(tmp,paste0(x$code,"_Report_2_ranked_marks_by_programme.pdf")),year=x$year,semester=x$semester)
+ if(stats) stats_report(x,file.path(tmp,paste0(x$code,"_Report_3_module_statistics.pdf")))
+ if(overall) overall_report(x,file.path(tmp,paste0(x$code,"_Report_1_overall_ranked_marks.pdf")))
+ if(programme) programme_report(x,file.path(tmp,paste0(x$code,"_Report_4_programme_performance.pdf")))
+ if(exceptions) exceptions_report(x,file.path(tmp,paste0(x$code,"_Report_5_borderline_exceptions.pdf")))
  if(!file.rename(tmp,dest)) stop("Could not save module folder")
  paste(x$code,":",nrow(x$data),"numeric marks;",x$excluded,"missing marks excluded")
 }
