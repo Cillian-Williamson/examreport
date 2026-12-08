@@ -12,8 +12,8 @@ ui <- fluidPage(
  fluidRow(column(6,checkboxInput("rank","Ranked marks by programme",TRUE),p(class="hint","Student numbers and marks, ranked within each programme.")),column(6,checkboxInput("stats","Module summary statistics",TRUE),p(class="hint","Descriptive statistics and grade distribution charts."))),
  p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded."),
  actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
- div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
- div(class="footer","ExamReport | Pilot v0.2.3 | Keep examination records in approved institutional storage.")
+ div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),uiOutput("run_summary"),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
+ div(class="footer","ExamReport | Pilot v0.2.4 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
@@ -24,6 +24,12 @@ server <- function(input,output,session){
  output$source <- renderText(if(nzchar(src())) src() else "No folder selected")
  output$destination <- renderText(if(nzchar(dst())) dst() else "No folder selected")
  results <- reactiveVal(NULL)
+ summary <- reactiveVal(NULL)
+ output$run_summary <- renderUI({
+  s <- summary(); if(is.null(s)) return(NULL)
+  metric <- function(label,value) column(4,div(class="run-metric",div(class="metric-label",label),div(class="metric-value",value)))
+  div(class="run-summary",h4(icon(if(s$failed==0) "check-circle" else "exclamation-circle"),if(s$failed==0) "Report generation complete" else "Report generation finished with issues"),fluidRow(metric("Modules processed",paste(s$ok,"/",s$total)),metric("PDF reports generated",s$pdfs),metric("Processing time",sprintf("%.1f s",s$elapsed))),p(if(s$failed==0) "All workbooks processed successfully." else paste(s$failed,"workbook(s) require attention.")))
+ })
  output$results <- renderTable(results(),striped=TRUE,hover=TRUE,spacing="m")
  observeEvent(input$run,{
  if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats))){showNotification("Select both folders and at least one report.",type="error");return()}
@@ -31,7 +37,9 @@ server <- function(input,output,session){
  f <- list.files(src(),pattern="\\.xlsx$",full.names=TRUE,ignore.case=TRUE)
  f <- f[!startsWith(basename(f),"~$")]
  if(!length(f)){showNotification("No Excel workbooks found.",type="error");return()}
- results(NULL)
+ results(NULL); summary(NULL)
+ started <- proc.time()[["elapsed"]]
+ reports_per_module <- sum(c(input$rank,input$stats))
  withProgress(message="Generating reports",value=0,{
  for(i in seq_along(f)){
  msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats),error=function(e) "FAILED: Check workbook format, marks and destination; no diagnostic data retained.")
@@ -39,6 +47,8 @@ server <- function(input,output,session){
  incProgress(1/length(f))
  }
  })
+ ok <- sum(results()$Status=="Complete")
+ summary(list(ok=ok,total=length(f),failed=length(f)-ok,pdfs=ok*reports_per_module,elapsed=proc.time()[["elapsed"]]-started))
  })
  observeEvent(input$open,{if(dir.exists(dst())){if(.Platform$OS.type=="windows") shell.exec(normalizePath(dst())) else browseURL(dst())}})
 }
