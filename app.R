@@ -6,23 +6,39 @@ ui <- fluidPage(
  div(class="hero",div(class="brand",icon("chart-bar")," ExamReport"),div(class="subtitle","Module Examination Reports"),div(class="profile","UCC School of Mathematical Sciences | Pilot")),
  div(class="privacy",icon("shield-alt"),span("Local processing. Student records are not sent to GitHub or external servers. Choose approved folders outside the application.")),
  fluidRow(
- column(6,div(class="panel-card",h3(icon("folder-open")," 1. Source files"),p("Choose the folder containing your examination Excel workbooks."),div(class="hint",strong("How to obtain the files from UCC DMIS"),tags$ol(tags$li("Open DMIS > Module Results."),tags$li(tags$code("MR005_Module_Actual_Marks_inc_Qual_Code and_Percentage")),tags$li("Run the report for each required module and export it as an Excel (.xlsx) file."),tags$li("Save the exported workbooks together in an approved folder outside ExamReport."))),shinyDirButton("src","Choose Excel folder","Select source folder",class="btn btn-default"),div(class="path",textOutput("source")))),
- column(6,div(class="panel-card",h3(icon("folder")," 2. Destination"),p("Choose a fresh folder for the generated PDF reports."),shinyDirButton("dst","Choose reports folder","Select destination folder",class="btn btn-default"),div(class="path",textOutput("destination"))))),
+ column(6,div(class="panel-card",h3(icon("folder-open")," 1. Source files"),p("Choose the folder containing your examination Excel workbooks."),div(class="hint",strong("How to obtain the files from UCC DMIS"),tags$ol(tags$li("Open DMIS > Module Results."),tags$li(tags$code("MR005_Module_Actual_Marks_inc_Qual_Code and_Percentage")),tags$li("Run the report for each required module and export it as an Excel (.xlsx) file."),tags$li("Save the exported workbooks together in an approved folder outside ExamReport."))),shinyDirButton("src","Choose Excel folder","Select source folder",class="btn btn-default"),textInput("source_path","Excel folder address",placeholder="Type or paste a folder path",width="100%"))),
+ column(6,div(class="panel-card",h3(icon("folder")," 2. Destination"),p("Choose a fresh folder for the generated PDF reports."),shinyDirButton("dst","Choose reports folder","Select destination folder",class="btn btn-default"),textInput("destination_path","Reports folder address",placeholder="Type or paste a folder path",width="100%")))),
  div(class="panel-card",h3(icon("sliders-h")," 3. Report options"),
  fluidRow(column(6,checkboxInput("overall","1. Overall ranked module marks",TRUE),checkboxInput("rank","2. Ranked module marks by programme",TRUE),checkboxInput("stats","3. Module summary statistics",TRUE)),column(6,checkboxInput("programme","4. Programme performance summary",FALSE),checkboxInput("exceptions","5. Borderline marks and exceptions",FALSE),checkboxInput("school","6. School-wide examination summary (one PDF per batch)",FALSE))),
  p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded except in Report 5."),
  actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
  div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),uiOutput("run_summary"),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
- div(class="footer","ExamReport | Pilot v0.3.1 | Keep examination records in approved institutional storage.")
+ div(class="footer","ExamReport | Pilot v0.3.2 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
  shinyDirChoose(input,"src",roots=roots,session=session)
  shinyDirChoose(input,"dst",roots=roots,session=session)
- src <- reactive({if(is.list(input$src)) as.character(parseDirPath(roots,input$src)) else ""})
- dst <- reactive({if(is.list(input$dst)) as.character(parseDirPath(roots,input$dst)) else ""})
- output$source <- renderText(if(nzchar(src())) src() else "No folder selected")
- output$destination <- renderText(if(nzchar(dst())) dst() else "No folder selected")
+ clean_path <- function(p) {
+ if(is.null(p)||length(p)!=1L||is.na(p)) return("")
+ p <- trimws(p)
+ if(startsWith(p,'"') && endsWith(p,'"') && nchar(p)>=2L) p <- substr(p,2,nchar(p)-1L)
+ if(nzchar(p)&&dir.exists(p)) normalizePath(p,winslash="/",mustWork=TRUE) else p
+ }
+ observeEvent(input$src,{
+ if(is.list(input$src)) {
+ p <- as.character(parseDirPath(roots,input$src))
+ if(length(p)==1L && dir.exists(p)) updateTextInput(session,"source_path",value=p)
+ }
+ },ignoreInit=TRUE)
+ observeEvent(input$dst,{
+ if(is.list(input$dst)) {
+ p <- as.character(parseDirPath(roots,input$dst))
+ if(length(p)==1L && dir.exists(p)) updateTextInput(session,"destination_path",value=p)
+ }
+ },ignoreInit=TRUE)
+ src <- reactive(clean_path(input$source_path))
+ dst <- reactive(clean_path(input$destination_path))
  results <- reactiveVal(NULL)
  summary <- reactiveVal(NULL)
  output$run_summary <- renderUI({
@@ -32,7 +48,9 @@ server <- function(input,output,session){
  })
  output$results <- renderTable(results(),striped=TRUE,hover=TRUE,spacing="m")
  observeEvent(input$run,{
- if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats,input$overall,input$programme,input$exceptions,input$school))){showNotification("Select both folders and at least one report.",type="error");return()}
+ if(!dir.exists(src())||!dir.exists(dst())){showNotification("Enter or choose two existing folders.",type="error");return()}
+ if(identical(tolower(src()),tolower(dst()))){showNotification("Choose separate source and destination folders.",type="error");return()}
+ if(!any(c(input$rank,input$stats,input$overall,input$programme,input$exceptions,input$school))){showNotification("Select both folders and at least one report.",type="error");return()}
  if(protected_path(dst()) || protected_path(src())) {showNotification("Choose folders outside the ExamReport application directory.",type="error");return()}
  f <- list.files(src(),pattern="\\.xlsx$",full.names=TRUE,ignore.case=TRUE)
  f <- f[!startsWith(basename(f),"~$")]
