@@ -2,20 +2,19 @@ library(shiny)
 library(shinyFiles)
 source("R/reporting.R")
 ui <- fluidPage(
- tags$head(tags$style(HTML("body{background:#f4f6f8;color:#233143}.container-fluid{max-width:1000px}.well{background:white;border:1px solid #ddd}.btn-primary{background:#8c1732;border-color:#8c1732}"))),
- titlePanel("ExamReport"),
- tags$p("Automated Examination Reporting | UCC SoMS profile"),
- wellPanel(h3("1. Select folders"),
- shinyDirButton("src","Choose Excel folder","Select source folder"),textOutput("source"),
- shinyDirButton("dst","Choose reports folder","Select destination folder"),textOutput("destination")),
- wellPanel(h3("2. Report options"),
- checkboxInput("rank","Ranked marks by programme",TRUE),
- checkboxInput("stats","Module summary statistics",TRUE),
- checkboxInput("csv","Export student numbers and marks (CSV)",FALSE),
- tags$p("Numeric marks are included regardless of judgement. Missing marks are excluded. Use a fresh output folder."),
- actionButton("run","Generate Reports",class="btn-primary")),
- wellPanel(h3("3. Results"),tableOutput("results"),actionButton("open","Open reports folder")),
- tags$p("All processing takes place locally. Version 0.1.0 — pilot build.")
+ tags$head(tags$link(rel="stylesheet",href="styles.css")),
+ div(class="hero",div(class="brand",icon("chart-bar")," ExamReport"),div(class="subtitle","Examination reporting, made simple"),div(class="profile","UCC School of Mathematical Sciences | Pilot")),
+ div(class="privacy",icon("shield-alt"),span("Local processing. Student records are not sent to GitHub or external servers. Choose approved folders outside the application.")),
+ fluidRow(
+ column(6,div(class="panel-card",h3(icon("folder-open")," 1. Source files"),p("Choose the folder containing your examination Excel workbooks."),shinyDirButton("src","Choose Excel folder","Select source folder",class="btn btn-default"),div(class="path",textOutput("source")))),
+ column(6,div(class="panel-card",h3(icon("folder")," 2. Destination"),p("Choose a fresh folder for the generated PDF reports."),shinyDirButton("dst","Choose reports folder","Select destination folder",class="btn btn-default"),div(class="path",textOutput("destination"))))),
+ div(class="panel-card",h3(icon("sliders-h")," 3. Report options"),
+ fluidRow(column(6,checkboxInput("rank","Ranked marks by programme",TRUE),p(class="hint","Student numbers and marks, ranked within each programme.")),column(6,checkboxInput("stats","Module summary statistics",TRUE),p(class="hint","Descriptive statistics and grade distribution charts."))),
+ checkboxInput("csv","Also export student numbers and marks (CSV)",FALSE),
+ p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded."),
+ actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
+ div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
+ div(class="footer","ExamReport | Pilot v0.2.0 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
@@ -26,17 +25,18 @@ server <- function(input,output,session){
  output$source <- renderText(if(nzchar(src())) src() else "No folder selected")
  output$destination <- renderText(if(nzchar(dst())) dst() else "No folder selected")
  results <- reactiveVal(NULL)
- output$results <- renderTable(results())
+ output$results <- renderTable(results(),striped=TRUE,hover=TRUE,spacing="m")
  observeEvent(input$run,{
  if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats,input$csv))){showNotification("Select both folders and at least one report.",type="error");return()}
+ if(protected_path(dst()) || protected_path(src())) {showNotification("Choose folders outside the ExamReport application directory.",type="error");return()}
  f <- list.files(src(),pattern="\\.xlsx$",full.names=TRUE,ignore.case=TRUE)
  f <- f[!startsWith(basename(f),"~$")]
  if(!length(f)){showNotification("No Excel workbooks found.",type="error");return()}
  results(NULL)
  withProgress(message="Generating reports",value=0,{
  for(i in seq_along(f)){
- msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats,input$csv),error=function(e) paste("FAILED:",conditionMessage(e)))
- results(rbind(results(),data.frame(File=basename(f[i]),Result=msg)))
+ msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats,input$csv),error=function(e) "FAILED: Check workbook format, marks and destination; no diagnostic data retained.")
+ results(rbind(results(),data.frame(File=basename(f[i]),Status=if(startsWith(msg,"FAILED")) "Needs attention" else "Complete",Result=msg)))
  incProgress(1/length(f))
  }
  })
