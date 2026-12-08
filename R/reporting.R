@@ -66,14 +66,13 @@ stats_report <- function(x,path) {
  grid.newpage()
  grid.draw(arrangeGrob(tableGrob(t,rows=NULL,theme=ttheme_default(base_size=9,padding=unit(c(1,2),"mm"))),a,b,c,ncol=2,top=textGrob(paste("Report 2: Module Statistics -",x$code),gp=gpar(fontsize=15,fontface="bold")),bottom=textGrob("Numeric marks only; judgement codes are not filtered.",gp=gpar(fontsize=9))))
 }
-process_module <- function(path,out,rank=TRUE,stats=TRUE,csv=FALSE) {
+process_module <- function(path,out,rank=TRUE,stats=TRUE) {
  if(protected_path(out)) stop("Output must be outside application directory")
  x <- read_module(path); dest <- file.path(out,x$code)
  if(file.exists(dest)||dir.exists(dest)) stop("Module output folder already exists; choose a fresh destination")
  tmp <- tempfile("examreport-",tmpdir=out); dir.create(tmp); on.exit(unlink(tmp,recursive=TRUE))
  if(rank) rank_report(x$data,x$code,file.path(tmp,paste0(x$code,"_Report_1_ranked_marks_by_programme.pdf")))
  if(stats) stats_report(x,file.path(tmp,paste0(x$code,"_Report_2_module_statistics.pdf")))
- if(csv) write.csv(x$data,file.path(tmp,paste0(x$code,"_cleaned_student_data.csv")),row.names=FALSE)
  if(!file.rename(tmp,dest)) stop("Could not save module folder")
  paste(x$code,":",nrow(x$data),"numeric marks;",x$excluded,"missing marks excluded")
 }
