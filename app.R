@@ -10,11 +10,10 @@ ui <- fluidPage(
  column(6,div(class="panel-card",h3(icon("folder")," 2. Destination"),p("Choose a fresh folder for the generated PDF reports."),shinyDirButton("dst","Choose reports folder","Select destination folder",class="btn btn-default"),div(class="path",textOutput("destination"))))),
  div(class="panel-card",h3(icon("sliders-h")," 3. Report options"),
  fluidRow(column(6,checkboxInput("rank","Ranked marks by programme",TRUE),p(class="hint","Student numbers and marks, ranked within each programme.")),column(6,checkboxInput("stats","Module summary statistics",TRUE),p(class="hint","Descriptive statistics and grade distribution charts."))),
- checkboxInput("csv","Also export student numbers and marks (CSV)",FALSE),
  p(class="hint","Numeric marks are included regardless of judgement; missing marks are excluded."),
  actionButton("run","Generate reports",icon=icon("play"),class="btn-primary")),
  div(class="panel-card",h3(icon("tasks")," 4. Review results"),p("Check the outcome for each workbook before sharing reports."),tableOutput("results"),actionButton("open","Open reports folder",icon=icon("folder-open"))),
- div(class="footer","ExamReport | Pilot v0.2.0 | Keep examination records in approved institutional storage.")
+ div(class="footer","ExamReport | Pilot v0.2.1 | Keep examination records in approved institutional storage.")
 )
 server <- function(input,output,session){
  roots <- shinyFiles::getVolumes()
@@ -27,7 +26,7 @@ server <- function(input,output,session){
  results <- reactiveVal(NULL)
  output$results <- renderTable(results(),striped=TRUE,hover=TRUE,spacing="m")
  observeEvent(input$run,{
- if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats,input$csv))){showNotification("Select both folders and at least one report.",type="error");return()}
+ if(!dir.exists(src())||!dir.exists(dst())||!any(c(input$rank,input$stats))){showNotification("Select both folders and at least one report.",type="error");return()}
  if(protected_path(dst()) || protected_path(src())) {showNotification("Choose folders outside the ExamReport application directory.",type="error");return()}
  f <- list.files(src(),pattern="\\.xlsx$",full.names=TRUE,ignore.case=TRUE)
  f <- f[!startsWith(basename(f),"~$")]
@@ -35,7 +34,7 @@ server <- function(input,output,session){
  results(NULL)
  withProgress(message="Generating reports",value=0,{
  for(i in seq_along(f)){
- msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats,input$csv),error=function(e) "FAILED: Check workbook format, marks and destination; no diagnostic data retained.")
+ msg <- tryCatch(process_module(f[i],dst(),input$rank,input$stats),error=function(e) "FAILED: Check workbook format, marks and destination; no diagnostic data retained.")
  results(rbind(results(),data.frame(File=basename(f[i]),Status=if(startsWith(msg,"FAILED")) "Needs attention" else "Complete",Result=msg)))
  incProgress(1/length(f))
  }
