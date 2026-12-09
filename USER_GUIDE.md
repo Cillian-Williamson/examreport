@@ -1,32 +1,57 @@
-# ExamReport pilot
-Extract the application into an approved local folder. Double-click Setup.bat once (internet access to CRAN is required). Double-click Launch.bat to open the application. Keep its console window open while working; close it when finished.
+# ExamReport user guide — pilot v0.3.3
 
-Choose the folder containing UCC Excel exports and a fresh destination folder. Select reports and click Generate Reports. Review every result, then click Open reports folder. Each successful module has its own folder. Existing module folders are not overwritten. Only PDF reports are generated; no cleaned student CSV is saved.
+## 1. Install once (Windows)
 
-All processing is local. Do not upload student records or reports to GitHub. Numeric Total/100 marks are used; missing marks are excluded and judgement codes are not filtered. Verify counts and marks against official records before use. This pilot is not yet validated on managed university PCs.
+- Install [R for Windows](https://cran.r-project.org/bin/windows/base/) if it is not already available. RStudio, Git and a GitHub account are not required. Contact IT if installation is restricted.
+- Open [ExamReport on GitHub](https://github.com/Cillian-Williamson/examreport), select **Code > Download ZIP**, then right-click the ZIP and choose **Extract All**.
+- Move the extracted folder to an approved permanent location, e.g. Documents/ExamReport, subject to local IT policy.
+- Double-click `Setup.bat` to install required R packages into your personal R library. Internet access to CRAN is required.
+- Right-click `Launch.bat` and select **Show more options** (if shown) > **Send to > Desktop (create shortcut)**. Rename the shortcut **ExamReport**. Do not move the batch file itself.
 
-## Obtain source workbooks from UCC DMIS
+## 2. Obtain source workbooks
 
-1. Open DMIS > Module Results.
+1. Open UCC DMIS > Module Results.
 2. Select `MR005_Module_Actual_Marks_inc_Qual_Code and_Percentage`.
-3. Run the report for each module required and export each as an Excel (.xlsx) file.
-4. Save the workbooks together in an approved folder outside the application directory. Select that folder in ExamReport. No renaming is required.
+3. Run the report for each required module and export as Excel (.xlsx).
+4. Save the workbooks together in an approved folder outside the application. No renaming is required. Use one workbook per module code per batch.
+
+## 3. Generate reports
+
+- Open the ExamReport desktop shortcut (or double-click Launch.bat). Keep the console window open.
+- Choose the Excel source folder and a fresh reports destination folder, or type/paste their addresses directly. Windows Explorer Copy as path, including surrounding quotes, is supported. Both folders must exist, be separate and outside the application directory.
+- All six reports are selected by default. Deselect any not needed.
+- Click **Generate reports**, check every result and the PDF count, then click **Open reports folder**.
+- Close the console when finished.
 
 ## Available reports
 
-1. Overall ranked module marks
-2. Ranked module marks by programme
-3. Module summary statistics
-4. Programme performance summary
-5. Borderline marks and exceptions (includes missing numeric marks; judgement codes are not interpreted)
+| Report | Contents |
+|---|---|
+| 1 | Overall ranked module marks |
+| 2 | Ranked module marks by programme, including cohort counts |
+| 3 | Module summary statistics and grade distribution charts |
+| 4 | Programme performance summary and comparative charts |
+| 5 | Borderline marks and exceptions |
+| 6 | School-wide examination summary |
 
-Reports 1–3 are selected by default. Report 5 uses proposed review ranges [38,40), [48,50), [58,60), [68,70), plus hard/soft fails and exact marks 29, 39, 49, 59, 69. No marks are changed. All reports require at least one numeric mark in the module.
+Reports 1–5 are saved in individual module folders. Report 6 is saved in the destination root and can be generated independently. Five successful modules with all options selected produce 26 PDFs. Existing module folders and summary PDFs are not overwritten. No cleaned student CSV is saved.
+
+## Interpretation and checks
+
+Numeric Total/100 marks are used regardless of judgement codes. Missing numeric marks are excluded from mark distributions and listed in Report 5. Modules without any numeric marks fail processing. Hard fail means below 30%; soft fail means 30% to below 40%. Report 5 flags exact marks 29, 39, 49, 59, 69 and proposed review ranges [38,40), [48,50), [58,60), [68,70). Flags are for review only; no marks are changed.
+
+Report 6 includes successful workbooks only, separates academic years and sessions, discloses failed workbook counts and uses module enrolments rather than unique students. Duplicate module codes in a batch are rejected. Verify marks and counts against official records before sharing.
+
+## Updates and troubleshooting
+
+For ZIP installations, close ExamReport, download and extract the updated version into a new approved application folder, run Setup.bat if needed and recreate the shortcut to the new Launch.bat. Do not copy student records into the application folder. Retain the old version until the new one is checked.
+
+If setup fails, check R installation and CRAN access with IT. If reporting fails, check the DMIS export format, folder permissions and whether output already exists; retry with a fresh destination. Do not send confidential workbooks or reports to GitHub.
+
+## Data protection
+
+Use approved institutional storage for all examination records and reports. Reporting runs locally; see [PRIVACY.md](PRIVACY.md). The pilot has not undergone formal security audit or institutional approval.
 
 ## Future development
 
 Assessment component statistics: dynamically identify component weightings, distributions, missingness and correlations; validate against varied MR005 exports before implementation.
-
-## Report 6: School-wide examination summary
-Select this optional report to generate one PDF in the destination root, including successful modules only. It can run independently of reports 1–5. Academic years and sessions are separated; duplicate module codes in a batch are rejected. Counts are marked module enrolments, not unique students. Failed workbook counts are disclosed. Existing summary PDFs are not overwritten.
-
-Folder addresses can also be typed or pasted directly into the editable address fields. Windows Explorer Copy as path (including surrounding double quotes) is supported. Both folders must already exist and must be separate.
