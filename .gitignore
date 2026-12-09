@@ -40,8 +40,9 @@ vignettes/*.pdf
 .Renviron
 .env
 
-# pkgdown site
-docs/
+# Documentation: allow only the public training guide
+docs/*
+!docs/.gitkeep
 
 # translation temp files
 po/*~
@@ -64,3 +65,6 @@ src/*.dll
 reports/
 output/
 examples/synthetic/
+
+# Explicit exception for the public training guide only
+!docs/ExamReport_Quick_Start_Guide.pdf
