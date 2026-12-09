@@ -6,3 +6,5 @@ Source and destination folders within the application directory are rejected in 
 Use approved institutional storage. Reports and temporary report files contain confidential data. Temporary report folders are normally removed on completion or handled errors; crashes may leave files behind. Operating system backups, browser extensions, network drives and sync services are outside the application's control. Installation and updates require internet access; routine reporting is designed to work offline.
 
 No formal security audit or institutional approval has been completed. Do not commit student data, even anonymised extracts, without institutional authorisation.
+
+All six reports are selected by default. Reports 1, 2 and 5 include student identifiers; other reports contain aggregate statistics that may still be confidential, especially for small cohorts. Report 6 consolidates successful modules without individual identifiers. Review the intended recipients and deselect reports that are not required. Folder addresses entered or pasted into the interface remain subject to the same application-directory checks.
